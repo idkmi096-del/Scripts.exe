@@ -1,0 +1,421 @@
+-- Target Duels Speed Controller
+-- LocalScript -> StarterPlayerScripts
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+
+local activated = false
+local keybind = Enum.KeyCode.V
+local waitingForKey = false
+local power = 97
+
+--// Colors
+local COLORS = {
+	Background = Color3.fromRGB(12, 12, 18),
+	Panel = Color3.fromRGB(20, 20, 30),
+	Purple = Color3.fromRGB(145, 85, 255),
+	PurpleDark = Color3.fromRGB(95, 45, 180),
+	White = Color3.fromRGB(245, 245, 255),
+	Gray = Color3.fromRGB(160, 160, 180),
+	Green = Color3.fromRGB(70, 220, 140),
+	Red = Color3.fromRGB(235, 75, 95),
+	Border = Color3.fromRGB(65, 55, 90)
+}
+
+--// Speed calculation
+local function getSpeed()
+	return math.clamp(power, 16, 150)
+end
+
+--// Apply speed
+local function applySpeed()
+	local character = player.Character
+	if not character then return end
+
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return end
+
+	if activated then
+		humanoid.WalkSpeed = getSpeed()
+	else
+		humanoid.WalkSpeed = 16
+	end
+end
+
+--// Remove old GUI
+local playerGui = player:WaitForChild("PlayerGui")
+
+local oldGui = playerGui:FindFirstChild("TargetDuels")
+if oldGui then
+	oldGui:Destroy()
+end
+
+--// ScreenGui
+local gui = Instance.new("ScreenGui")
+gui.Name = "TargetDuels"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = playerGui
+
+--// Main
+local main = Instance.new("Frame")
+main.Name = "Main"
+main.Size = UDim2.new(0, 220, 0, 280)
+main.Position = UDim2.new(0.5, -110, 0.5, -140)
+main.BackgroundColor3 = COLORS.Background
+main.BorderSizePixel = 0
+main.Active = true
+main.Draggable = true
+main.ClipsDescendants = true
+main.ZIndex = 1
+main.Parent = gui
+
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 16)
+mainCorner.Parent = main
+
+local mainStroke = Instance.new("UIStroke")
+mainStroke.Thickness = 1.5
+mainStroke.Color = COLORS.Border
+mainStroke.Transparency = 0.15
+mainStroke.Parent = main
+
+--// Background gradient
+local mainGradient = Instance.new("UIGradient")
+mainGradient.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(27, 20, 42)),
+	ColorSequenceKeypoint.new(0.45, Color3.fromRGB(15, 15, 24)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(9, 9, 14))
+})
+mainGradient.Rotation = 135
+mainGradient.Parent = main
+
+--// Top accent
+local accent = Instance.new("Frame")
+accent.Name = "Accent"
+accent.Size = UDim2.new(1, 0, 0, 3)
+accent.Position = UDim2.new(0, 0, 0, 0)
+accent.BackgroundColor3 = COLORS.Purple
+accent.BorderSizePixel = 0
+accent.ZIndex = 5
+accent.Parent = main
+
+local accentGradient = Instance.new("UIGradient")
+accentGradient.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, COLORS.PurpleDark),
+	ColorSequenceKeypoint.new(0.5, COLORS.Purple),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 110, 255))
+})
+accentGradient.Parent = accent
+
+--// Header
+local header = Instance.new("Frame")
+header.Name = "Header"
+header.Size = UDim2.new(1, -24, 0, 50)
+header.Position = UDim2.new(0, 12, 0, 12)
+header.BackgroundTransparency = 1
+header.ZIndex = 3
+header.Parent = main
+
+--// Icon
+local icon = Instance.new("Frame")
+icon.Size = UDim2.new(0, 38, 0, 38)
+icon.Position = UDim2.new(0, 0, 0, 3)
+icon.BackgroundColor3 = COLORS.PurpleDark
+icon.BorderSizePixel = 0
+icon.ZIndex = 4
+icon.Parent = header
+
+local iconCorner = Instance.new("UICorner")
+iconCorner.CornerRadius = UDim.new(0, 11)
+iconCorner.Parent = icon
+
+local iconText = Instance.new("TextLabel")
+iconText.Size = UDim2.new(1, 0, 1, 0)
+iconText.BackgroundTransparency = 1
+iconText.Text = "TD"
+iconText.TextColor3 = COLORS.White
+iconText.Font = Enum.Font.GothamBold
+iconText.TextSize = 13
+iconText.ZIndex = 5
+iconText.Parent = icon
+
+--// Title
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -48, 0, 22)
+title.Position = UDim2.new(0, 48, 0, 1)
+title.BackgroundTransparency = 1
+title.Text = "TARGET DUELS"
+title.TextColor3 = COLORS.White
+title.Font = Enum.Font.GothamBold
+title.TextSize = 15
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.ZIndex = 4
+title.Parent = header
+
+local subtitle = Instance.new("TextLabel")
+subtitle.Size = UDim2.new(1, -48, 0, 18)
+subtitle.Position = UDim2.new(0, 48, 0, 23)
+subtitle.BackgroundTransparency = 1
+subtitle.Text = "SPEED CONTROLLER"
+subtitle.TextColor3 = COLORS.Gray
+subtitle.Font = Enum.Font.GothamMedium
+subtitle.TextSize = 9
+subtitle.TextXAlignment = Enum.TextXAlignment.Left
+subtitle.ZIndex = 4
+subtitle.Parent = header
+
+--// Status
+local status = Instance.new("Frame")
+status.Name = "Status"
+status.Size = UDim2.new(0, 70, 0, 24)
+status.Position = UDim2.new(1, -70, 0, 3)
+status.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+status.BorderSizePixel = 0
+status.ZIndex = 4
+status.Parent = header
+
+local statusCorner = Instance.new("UICorner")
+statusCorner.CornerRadius = UDim.new(1, 0)
+statusCorner.Parent = status
+
+local statusDot = Instance.new("Frame")
+statusDot.Size = UDim2.new(0, 7, 0, 7)
+statusDot.Position = UDim2.new(0, 9, 0.5, -3)
+statusDot.BackgroundColor3 = COLORS.Red
+statusDot.BorderSizePixel = 0
+statusDot.ZIndex = 5
+statusDot.Parent = status
+
+local dotCorner = Instance.new("UICorner")
+dotCorner.CornerRadius = UDim.new(1, 0)
+dotCorner.Parent = statusDot
+
+local statusText = Instance.new("TextLabel")
+statusText.Size = UDim2.new(1, -23, 1, 0)
+statusText.Position = UDim2.new(0, 21, 0, 0)
+statusText.BackgroundTransparency = 1
+statusText.Text = "OFFLINE"
+statusText.TextColor3 = COLORS.Gray
+statusText.Font = Enum.Font.GothamBold
+statusText.TextSize = 8
+statusText.ZIndex = 5
+statusText.Parent = status
+
+--// Divider
+local divider = Instance.new("Frame")
+divider.Size = UDim2.new(1, -24, 0, 1)
+divider.Position = UDim2.new(0, 12, 0, 70)
+divider.BackgroundColor3 = COLORS.Border
+divider.BackgroundTransparency = 0.3
+divider.BorderSizePixel = 0
+divider.ZIndex = 3
+divider.Parent = main
+
+--// Button styling
+local function styleButton(button, normalColor)
+	button.BackgroundColor3 = normalColor
+	button.TextColor3 = COLORS.White
+	button.Font = Enum.Font.GothamBold
+	button.BorderSizePixel = 0
+	button.AutoButtonColor = false
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 9)
+	corner.Parent = button
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 1
+	stroke.Color = Color3.fromRGB(100, 75, 145)
+	stroke.Transparency = 0.25
+	stroke.Parent = button
+
+	button.MouseEnter:Connect(function()
+		TweenService:Create(
+			button,
+			TweenInfo.new(0.15),
+			{BackgroundColor3 = normalColor:Lerp(Color3.new(1, 1, 1), 0.12)}
+		):Play()
+	end)
+
+	button.MouseLeave:Connect(function()
+		TweenService:Create(
+			button,
+			TweenInfo.new(0.15),
+			{BackgroundColor3 = normalColor}
+		):Play()
+	end)
+end
+
+--// Enable
+local enableBtn = Instance.new("TextButton")
+enableBtn.Name = "EnableButton"
+enableBtn.Size = UDim2.new(1, -24, 0, 42)
+enableBtn.Position = UDim2.new(0, 12, 0, 82)
+enableBtn.Text = "ENABLE SPEED"
+enableBtn.TextSize = 11
+enableBtn.ZIndex = 4
+enableBtn.Parent = main
+
+styleButton(enableBtn, COLORS.PurpleDark)
+
+--// Row helper
+local function createRow(yPos, labelText)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -24, 0, 37)
+	row.Position = UDim2.new(0, 12, 0, yPos)
+	row.BackgroundColor3 = COLORS.Panel
+	row.BorderSizePixel = 0
+	row.ZIndex = 3
+	row.Parent = main
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 9)
+	corner.Parent = row
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 1
+	stroke.Color = Color3.fromRGB(48, 48, 65)
+	stroke.Transparency = 0.2
+	stroke.Parent = row
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(0.48, 0, 1, 0)
+	label.Position = UDim2.new(0, 11, 0, 0)
+	label.BackgroundTransparency = 1
+	label.Text = labelText
+	label.TextColor3 = COLORS.White
+	label.Font = Enum.Font.GothamMedium
+	label.TextSize = 10
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.ZIndex = 4
+	label.Parent = row
+
+	return row
+end
+
+--// Version
+local versionRow = createRow(134, "VERSION")
+
+local versionBtn = Instance.new("TextButton")
+versionBtn.Size = UDim2.new(0, 67, 0, 25)
+versionBtn.Position = UDim2.new(1, -79, 0.5, -12)
+versionBtn.Text = "V1"
+versionBtn.TextSize = 10
+versionBtn.ZIndex = 5
+versionBtn.Parent = versionRow
+
+styleButton(versionBtn, COLORS.PurpleDark)
+
+--// Power
+local powerRow = createRow(178, "POWER")
+
+local powerBox = Instance.new("TextBox")
+powerBox.Size = UDim2.new(0, 67, 0, 25)
+powerBox.Position = UDim2.new(1, -79, 0.5, -12)
+powerBox.BackgroundColor3 = COLORS.Background
+powerBox.Text = tostring(power)
+powerBox.TextColor3 = COLORS.White
+powerBox.Font = Enum.Font.GothamBold
+powerBox.TextSize = 11
+powerBox.BorderSizePixel = 0
+powerBox.ClearTextOnFocus = false
+powerBox.ZIndex = 5
+powerBox.Parent = powerRow
+
+local powerCorner = Instance.new("UICorner")
+powerCorner.CornerRadius = UDim.new(0, 7)
+powerCorner.Parent = powerBox
+
+local powerStroke = Instance.new("UIStroke")
+powerStroke.Thickness = 1
+powerStroke.Color = COLORS.Border
+powerStroke.Parent = powerBox
+
+powerBox.FocusLost:Connect(function()
+	local value = tonumber(powerBox.Text)
+
+	if value then
+		power = math.clamp(value, 16, 150)
+	end
+
+	powerBox.Text = tostring(power)
+	applySpeed()
+end)
+
+--// Keybind
+local keybindRow = createRow(222, "KEYBIND")
+
+local keybindBtn = Instance.new("TextButton")
+keybindBtn.Size = UDim2.new(0, 67, 0, 25)
+keybindBtn.Position = UDim2.new(1, -79, 0.5, -12)
+keybindBtn.Text = keybind.Name
+keybindBtn.TextSize = 10
+keybindBtn.ZIndex = 5
+keybindBtn.Parent = keybindRow
+
+styleButton(keybindBtn, COLORS.PurpleDark)
+
+keybindBtn.MouseButton1Click:Connect(function()
+	waitingForKey = true
+	keybindBtn.Text = "PRESS KEY"
+	keybindBtn.BackgroundColor3 = COLORS.Red
+end)
+
+--// Toggle
+local function toggle()
+	activated = not activated
+
+	if activated then
+		enableBtn.Text = "DISABLE SPEED"
+		enableBtn.BackgroundColor3 = COLORS.Red
+
+		statusText.Text = "ONLINE"
+		statusText.TextColor3 = COLORS.Green
+		statusDot.BackgroundColor3 = COLORS.Green
+		status.BackgroundColor3 = Color3.fromRGB(25, 55, 40)
+	else
+		enableBtn.Text = "ENABLE SPEED"
+		enableBtn.BackgroundColor3 = COLORS.PurpleDark
+
+		statusText.Text = "OFFLINE"
+		statusText.TextColor3 = COLORS.Gray
+		statusDot.BackgroundColor3 = COLORS.Red
+		status.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+	end
+
+	applySpeed()
+end
+
+enableBtn.MouseButton1Click:Connect(toggle)
+
+--// Keyboard
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then
+		return
+	end
+
+	if waitingForKey then
+		if input.UserInputType == Enum.UserInputType.Keyboard then
+			keybind = input.KeyCode
+			keybindBtn.Text = keybind.Name
+			keybindBtn.BackgroundColor3 = COLORS.PurpleDark
+			waitingForKey = false
+		end
+		return
+	end
+
+	if input.KeyCode == keybind then
+		toggle()
+	end
+end)
+
+--// Respawn
+player.CharacterAdded:Connect(function(character)
+	character:WaitForChild("Humanoid")
+	task.wait(0.2)
+	applySpeed()
+end)
